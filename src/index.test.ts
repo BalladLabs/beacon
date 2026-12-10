@@ -30,6 +30,7 @@ describe("beacon", () => {
   afterEach(() => {
     getBeacon()?.destroy();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("hands out the stored touch, and nothing under GPC", () => {
@@ -184,15 +185,33 @@ describe("beacon", () => {
     expect(landing).toBeDefined();
   });
 
-  it("keeps an existing touch over a handed-off one", () => {
+  it("retains the older first touch and attributes signup's last touch to the incoming campaign", () => {
+    vi.spyOn(document, "referrer", "get").mockReturnValue("https://marketing.example.com/");
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ first: { path: "/here", at: Date.now() - 9000 }, last: { path: "/here", at: Date.now() - 9000 } }),
     );
-    history.replaceState(null, "", `/?bt=${encodeHandoff({ first: { path: "/there", at: Date.now() }, last: { path: "/there", at: Date.now() } })}`);
+    const paid = { path: "/there", ref: "Paid123", at: Date.now() };
+    history.replaceState(null, "", `/?bt=${encodeHandoff({ first: paid, last: paid })}`);
     init({ site: "site-11" });
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null").first.path).toBe("/here");
     expect(location.search).toBe("");
+    track("signup", { email: "person@example.com" });
+    expect(sent[sent.length - 1]).toMatchObject({
+      type: "conversion", name: "signup", first: { path: "/here" }, last: paid,
+    });
+  });
+
+  it("lets an explicit campaign ref override the handed-off last touch", () => {
+    vi.spyOn(document, "referrer", "get").mockReturnValue("https://marketing.example.com/");
+    const first = { path: "/there", ref: "Paid123", at: Date.now() - 1000 };
+    history.replaceState(null, "", `/?bt=${encodeHandoff({ first, last: first })}&ref=NewPaid`);
+    init({ site: "site-override" });
+    track("signup", { email: "person@example.com" });
+    expect(sent[sent.length - 1]).toMatchObject({
+      type: "conversion", first, last: { ref: "NewPaid", path: "/" },
+    });
+    expect(location.search).toBe("?ref=NewPaid");
   });
 
   it("carries the touch on links to handoff hosts, and only those", () => {

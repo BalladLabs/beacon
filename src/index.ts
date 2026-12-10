@@ -19,6 +19,7 @@ import {
   normalizeProperties,
   landingPayload,
   nextTouchRecord,
+  mergeHandoff,
   parseTouchRecord,
   type Payload,
   type Properties,
@@ -202,8 +203,8 @@ export function init(options: BeaconOptions): Beacon | null {
   const gpc = respectGpc && safe(() => !!navigator.globalPrivacyControl, false);
 
   // 0. A touch handed over from another origin (the marketing site sending
-  // the visitor to the app). Adopted only when this origin has none of its
-  // own; the parameter is stripped either way so it never lingers in URLs.
+  // the visitor to the app). Merge both domains while retaining the earliest
+  // source and latest touch; remove the parameter from the address bar.
   const handed = safe(() => {
     const u = new URL(location.href);
     const raw = u.searchParams.get(HANDOFF_PARAM);
@@ -212,13 +213,12 @@ export function init(options: BeaconOptions): Beacon | null {
     history.replaceState(history.state, "", u.toString());
     return raw;
   }, null);
-  if (handed && !gpc && !load()) {
-    const record = decodeHandoff(handed, now());
-    if (record) save(record);
-  }
+  const incoming = handed && !gpc ? decodeHandoff(handed, now()) : null;
+  if (incoming) save(mergeHandoff(load(), incoming));
 
   const existing = load();
-  if (shouldRecordTouch({ gpc, ref, host, existing })) {
+  // A valid handoff is the visit source, not the marketing site's referrer.
+  if ((!incoming || ref) && shouldRecordTouch({ gpc, ref, host, existing })) {
     const touch: Touch = {
       ...(ref ? { ref } : {}),
       path: location.pathname,
