@@ -303,10 +303,18 @@ export function decodeHandoff(raw: string, now: number): TouchRecord | null {
     const v = JSON.parse(unb64url(raw)) as { f?: unknown; l?: unknown } | null;
     if (!v || !validTouch(v.f)) return null;
     if (now - v.f.at >= TOUCH_TTL_MS || v.f.at > now + 60_000) return null;
-    return { first: v.f, last: validTouch(v.l) ? v.l : v.f };
+    return { first: v.f, last: validTouch(v.l) && v.l.at >= v.f.at && v.l.at <= now + 60_000 ? v.l : v.f };
   } catch {
     return null;
   }
+}
+
+/** Preserve the earliest source and the latest touch across both domains. */
+export function mergeHandoff(existing: TouchRecord | null, incoming: TouchRecord): TouchRecord {
+  return {
+    first: existing && existing.first.at <= incoming.first.at ? existing.first : incoming.first,
+    last: existing && existing.last.at >= incoming.last.at ? existing.last : incoming.last,
+  };
 }
 
 /** Whether a link's host is one the touch should follow the visitor to. */

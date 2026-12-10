@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mergeHandoff,
   decodeHandoff,
   encodeHandoff,
   conversionPayload,
@@ -127,4 +128,10 @@ describe("handoff", () => {
     expect(decodeHandoff(encodeHandoff({ first: { path: "/", at: now - 91 * 864e5 }, last: { path: "/", at: now } }), now)).toBeNull();
     expect(decodeHandoff(encodeHandoff({ first: { path: "/", at: now, ref: "x".repeat(17) }, last: { path: "/", at: now } }), now)).toBeNull();
   });
+});
+it("keeps an older first touch and imports a newer paid touch across domains", () => {
+  const old = { path: "/", host: "linkedin.com", at: 1000 };
+  const paid = { path: "/", ref: "Paid123", at: 2000 };
+  expect(mergeHandoff({ first: old, last: old }, { first: paid, last: paid })).toEqual({ first: old, last: paid });
+  expect(mergeHandoff({ first: paid, last: paid }, { first: old, last: old })).toEqual({ first: old, last: paid });
 });

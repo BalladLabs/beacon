@@ -173,7 +173,9 @@ Links to a handoff host get a short `bt` parameter carrying the stored touch.
 The app's beacon adopts it on arrival, strips it from the URL, and from then
 on `track("signup", { email })` or `identify(...)` in the app report the post
 that first brought the person. An origin that already has a touch of its own
-keeps it. Nothing is carried under Global Privacy Control. Script tag:
+keeps its earlier first touch while accepting a newer last touch from the
+handoff. The site's referrer does not replace that handed-off source. Nothing
+is carried under Global Privacy Control. Script tag:
 `data-handoff="app.example.com"`.
 
 ## What it sends
