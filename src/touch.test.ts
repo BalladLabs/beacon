@@ -123,6 +123,16 @@ describe("handoff", () => {
     expect(raw).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodeHandoff(raw, now)).toEqual(rec);
   });
+  it.each([-1001, 60001])("falls back to first for an invalid last timestamp offset %i", (offset) => {
+    const first = { path: "/first", at: now - 1000 };
+    const last = { path: "/last", at: now + offset };
+    expect(decodeHandoff(encodeHandoff({ first, last }), now)).toEqual({ first, last: first });
+  });
+  it.each([-1000, 60000])("accepts the last timestamp boundary offset %i", (offset) => {
+    const first = { path: "/first", at: now - 1000 };
+    const last = { path: "/last", at: now + offset };
+    expect(decodeHandoff(encodeHandoff({ first, last }), now)).toEqual({ first, last });
+  });
   it("rejects garbage, an expired first touch, and oversized fields", () => {
     expect(decodeHandoff("not base64!", now)).toBeNull();
     expect(decodeHandoff(encodeHandoff({ first: { path: "/", at: now - 91 * 864e5 }, last: { path: "/", at: now } }), now)).toBeNull();
